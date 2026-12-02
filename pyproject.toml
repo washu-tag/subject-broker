@@ -9,11 +9,6 @@ description = "Scout subject broker - assigns XNAT subject labels that follow th
 authors = [
     {name = "Scout Team"},
 ]
-classifiers = [
-    "License :: OSI Approved :: MIT License",
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-]
 requires-python = ">= 3.14"
 dependencies = [
     "fastapi<0.163",
@@ -31,7 +26,7 @@ dependencies = [
     "yoyo-migrations",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
     "pytest",
     "pytest-asyncio",

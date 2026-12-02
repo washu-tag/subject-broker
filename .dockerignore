@@ -1,11 +1,5 @@
-__pycache__
-*.pyc
-*.pyo
-.venv
-venv
-.pytest_cache
-.ruff_cache
-*.egg-info
-build
-dist
-**/node_modules
+*
+!pyproject.toml
+!uv.lock
+!src
+**/__pycache__

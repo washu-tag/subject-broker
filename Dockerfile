@@ -1,33 +1,26 @@
-FROM python:3.14-slim
-
-# Debian security patches lag this base image tag; pull them in explicitly
-# until upstream rebuilds. No-op once the base image catches up.
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade \
-        bsdutils libblkid1 liblastlog2-2 libmount1 libsmartcols1 libuuid1 login mount util-linux \
-        ca-certificates libssl3t64 openssl openssl-provider-legacy \
-        perl-base libsqlite3-0 gzip libpcre2-8-0 zlib1g libzstd1 \
-    && rm -rf /var/lib/apt/lists/*
-
-ENV PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    HOME=/tmp
-
+FROM python:3.14-slim AS build
+COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY src ./src
+RUN uv sync --locked --no-dev --no-editable
 
-COPY pyproject.toml /app/
-COPY src /app/src
-# pip's default context adds its vendored certifi (CVE-2026-91403) to the system store, so only
-# legacy-certs plus --cert installs over the system bundle alone. Then drop pip, which nothing
-# uses at runtime.
-RUN pip install --use-deprecated=legacy-certs --cert /etc/ssl/certs/ca-certificates.crt . \
+FROM python:3.14-slim
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
     && pip uninstall -y pip
 
-EXPOSE 8080
+ENV PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    PATH=/app/.venv/bin:$PATH
+WORKDIR /app
+COPY --from=build /app/.venv /app/.venv
 
-# UID/GID pinned so the K8s podSecurityContext (runAsUser=1001) matches.
+# UID/GID match the chart's podSecurityContext.
 RUN groupadd --system --gid 1001 subject-broker \
     && useradd --system --uid 1001 --gid 1001 --home /app subject-broker
 USER subject-broker
 
+EXPOSE 8080
 CMD ["python", "-m", "scout_subject_broker"]
