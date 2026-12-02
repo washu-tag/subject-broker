@@ -263,7 +263,7 @@ def create_app(resolver: Resolver | None = None) -> FastAPI:
             metrics.REQUESTS.labels(outcome=Failure.DB_UNAVAILABLE).inc()
             log_failure(log, "database unavailable", exc)
             raise _unavailable()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             metrics.REQUESTS.labels(outcome=Failure.ERROR).inc()
             log_failure(log, "unexpected failure", exc)
             raise ApiError(500, "internal_error", "Unexpected failure")
@@ -285,7 +285,7 @@ def create_app(resolver: Resolver | None = None) -> FastAPI:
     async def readyz(request: Request) -> dict[str, str]:
         try:
             await db.check_ready(request.app.state.pool)
-        except Exception:
+        except Exception:  # noqa: BLE001
             raise ApiError(503, "unavailable", "Database not ready")
         return {"status": "ok"}
 

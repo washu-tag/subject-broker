@@ -32,7 +32,7 @@ class JsonFormatter(logging.Formatter):
                 continue
             try:
                 json.dumps(value)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 value = repr(value)
             payload[key] = value
         return json.dumps(payload, separators=(",", ":"))
