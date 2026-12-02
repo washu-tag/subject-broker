@@ -21,7 +21,7 @@ secret:
     apiToken: api-token
     databaseUrl: database-url
 
-# The broker's app principal (ADR 0048). The Secret holds only its client secret,
+# The broker's app principal (Scout ADR 0048). The Secret holds only its client secret,
 # because the fragment reconciler reads it.
 principal:
   clientId: subject-broker
@@ -52,7 +52,7 @@ networkPolicy:
 podAnnotations: {}
 podLabels: {}
 
-# UID/GID match the subject-broker user in subject-broker/Dockerfile.
+# UID/GID match the subject-broker user in the Dockerfile.
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 1001

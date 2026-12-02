@@ -1,6 +1,6 @@
 # subject-broker chart
 
-Installs the subject broker (`subject-broker/`) as a Scout Pluggable App. The chart
+Installs the subject broker as a Scout Pluggable App. The chart
 declares everything the broker needs: an app principal that reads the `patient_id_links`
 app view, the Trino client label on its pods, and a NetworkPolicy that admits only the
 namespaces you list.
@@ -8,7 +8,7 @@ namespaces you list.
 ## What the site offers
 
 The broker installs on any site, but reads the lake only where the site offers the
-`patient_id_links` app view to every app (ADR 0048):
+`patient_id_links` app view to every app (Scout ADR 0048):
 
 - Ansible: `patient_id_links` in `keycloak_fragment_reconciler_offered_app_views`
 - GitOps: the same `cluster-vars` key, comma-separated
@@ -25,10 +25,12 @@ Add an entry to `pluggable_apps` in `inventory.yaml`, with the secrets vaulted, 
 pluggable_apps:
   - name: subject-broker
     namespace: subject-broker
-    chart: '{{ scout_repo_dir }}/helm/subject-broker'
+    chart: oci://ghcr.io/washu-tag/charts/subject-broker
+    version: <version>
+    registry:
+      username: '{{ subject_broker_ghcr_username }}'
+      password: '{{ subject_broker_ghcr_token }}'
     values:
-      image:
-        tag: <tag>
       principal:
         reconcilerNamespace: '{{ keycloak_namespace }}'
       networkPolicy:
@@ -47,6 +49,10 @@ pluggable_apps:
       owner: subject_broker
       password: '{{ subject_broker_db_password }}'
 ```
+
+The chart and image are private. `registry` is a GitHub account that can read both
+packages, with a classic token holding only `read:packages`; Scout uses it for the
+chart and the broker's pods, and on air-gapped sites through Harbor.
 
 `api-token` is the bearer token callers present. `client-secret` is the principal's
 Keycloak credential, in a Secret of its own because the fragment reconciler reads it.

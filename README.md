@@ -4,8 +4,9 @@ Assigns XNAT subject labels so that a patient's PatientIDs share one subject. An
 plugin calls `POST /v1/subject-label` with a PatientID; the broker returns the label
 already stored for it, the label of a PatientID the lake links it to, or a new label.
 
-The API is described at `/openapi.json`. `openapi.json` in this directory is a copy, which a
-test keeps in step with the service.
+The API is described at `/openapi.json`. `openapi.json` in this repo is a copy, which a
+test keeps in step with the service. The chart is in `chart/`, and the design in
+`docs/adr/`.
 
 ## Configuration
 
@@ -45,13 +46,13 @@ Set `"unavailable": true` to make lookups fail as they would with the lake down.
 
 ```bash
 docker network create broker
-docker run -d --network broker --name broker-db -e POSTGRES_PASSWORD=pw postgres:16
+docker run -d --network broker --name broker-db -e POSTGRES_PASSWORD=pw postgres:18
 docker run -d --network broker -p 8080:8080 --restart on-failure \
   -e SUBJECT_BROKER_API_TOKEN=dev-token \
   -e SUBJECT_BROKER_DATABASE_URL=postgresql://postgres:pw@broker-db:5432/postgres \
   -e SUBJECT_BROKER_RESOLVER=fixture \
   -v "$PWD/patients.json:/app/fixture/patients.json:ro" \
-  <subject-broker image>
+  ghcr.io/washu-tag/subject-broker:<version>
 curl -H 'Authorization: Bearer dev-token' -H 'Content-Type: application/json' \
   -d '{"patientId": "1234567"}' http://localhost:8080/v1/subject-label
 ```
@@ -59,8 +60,18 @@ curl -H 'Authorization: Bearer dev-token' -H 'Content-Type: application/json' \
 ## Tests
 
 ```bash
-pip install -e '.[dev]'
-SUBJECT_BROKER_TEST_DATABASE_URL=postgresql://postgres:test@localhost:5432/subject_broker_test pytest
+uv sync
+SUBJECT_BROKER_TEST_DATABASE_URL=postgresql://postgres:test@localhost:5432/subject_broker_test uv run pytest
 ```
 
 Tests that need PostgreSQL are skipped when the variable isn't set.
+
+## Releases
+
+Every commit on `main` publishes the image, `ghcr.io/washu-tag/subject-broker`, and the
+chart, `oci://ghcr.io/washu-tag/charts/subject-broker`, under one version:
+`0.<commit date>.<commit count>`. A published version is never pushed again. The count
+needs `main`'s history to stay linear, so `main` takes squash merges and no force pushes.
+
+Sites install a chart version (`chart/README.md`), which runs the image of the same
+version.

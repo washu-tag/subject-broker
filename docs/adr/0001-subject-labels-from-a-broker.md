@@ -1,4 +1,4 @@
-# ADR 0044: XNAT Subject Labels Come from a Subject Broker
+# ADR 0001: XNAT Subject Labels Come from a Subject Broker
 
 **Date:** 2026-11
 **Status:** Proposed
@@ -13,8 +13,8 @@ studies are split across two subjects.
 
 Scout's lake links those IDs. The transformer records each report's MPI and Epic MRN under
 one `scout_patient_id` per patient, and marks patients whose IDs conflict as inconsistent
-(`docs/internal/patient_ids.md`). Scout publishes those links to apps as the
-`patient_id_links` app view (ADR 0048).
+(Scout's `docs/internal/patient_ids.md`). Scout publishes those links to apps as the
+`patient_id_links` app view (Scout ADR 0048).
 
 For each study, the indexing plugin first reuses the labels of a study it has seen, then
 the subject label of a PatientID it has seen, and only then asks its label service. It
@@ -32,13 +32,13 @@ Requirements:
 
 ### A broker service assigns labels
 
-The subject broker (`subject-broker/`) assigns subject labels and keeps them in its own
-PostgreSQL database. The indexing plugin calls `POST /v1/subject-label` with a PatientID
-and gets a label back. The plugin's vendor builds the client into it as a general feature,
-a remote subject-label provider, against the API in `subject-broker/openapi.json`. The
-client retries server errors and timeouts, fails the study on a 400 or 409, and never
-falls back to another labeler. The plugin's own reuse by StudyInstanceUID and PatientID
-comes first, so it asks the broker once per new PatientID.
+The subject broker assigns subject labels and keeps them in its own PostgreSQL database.
+The indexing plugin calls `POST /v1/subject-label` with a PatientID and gets a label back.
+The plugin's vendor builds the client into it as a general feature, a remote subject-label
+provider, against the API in `openapi.json`. The client retries server errors and
+timeouts, fails the study on a 400 or 409, and never falls back to another labeler. The
+plugin's own reuse by StudyInstanceUID and PatientID comes first, so it asks the broker
+once per new PatientID.
 
 For a PatientID it hasn't seen, the broker asks the lake which IDs are linked to it. It
 returns the label of any linked ID that has one, and otherwise creates a label. An
@@ -71,25 +71,27 @@ issuer. The lake holds each ID's assigning authority in the reports' `patient_id
 ### The broker reads the lake as its own principal
 
 Linking IDs correctly needs every facility's rows, which no user's filters allow. The
-broker therefore queries Trino as itself, through an app principal that its chart
-declares (ADR 0048) and that impersonates no one. The principal reads the
-`patient_id_links` app view in full, with no row filters or masks, and nothing else. The view holds patient IDs and the patient each report belongs to, not
-report content or demographics.
+broker therefore queries Trino as itself, through an app principal that its chart declares
+(Scout ADR 0048) and that impersonates no one. The principal reads the `patient_id_links`
+app view in full, with no row filters or masks, and nothing else. The view holds patient
+IDs and the patient each report belongs to, not report content or demographics.
 
 ### The broker is a Pluggable App
 
 The broker installs as a Pluggable App, in its own namespace, and its chart declares
 everything it needs from Scout:
 
-- its app principal, which reads the `patient_id_links` app view (ADR 0048);
-- the Trino client label on its pods (ADR 0047);
-- Scout's internal CA, from the ConfigMap Scout publishes in every namespace (ADR 0046).
+- its app principal, which reads the `patient_id_links` app view (Scout ADR 0048);
+- the Trino client label on its pods (Scout ADR 0047);
+- Scout's internal CA, from the ConfigMap Scout publishes in every namespace
+  (Scout ADR 0046).
 
 The principal reads the view only where the site offers it to every app, so a site that
 installs the broker and offers `patient_id_links` needs no broker-specific configuration
 in Scout. The chart admits connections only from the namespaces its installer lists: the
-indexing plugin's and Prometheus's. The indexing plugin authenticates with a static bearer token that the site generates and gives
-to both the broker and the plugin; rotating it takes a short outage.
+indexing plugin's and Prometheus's. The indexing plugin authenticates with a static bearer
+token that the site generates and gives to both the broker and the plugin; rotating it
+takes a short outage.
 
 ## Consequences
 
@@ -131,8 +133,8 @@ query above says when that changes.
 ### A daily collision check in the broker
 
 The broker could run the query daily and export the count. Rejected: Scout ships no alert
-rules for Pluggable Apps (ADR 0038), so a count that nothing alerts on protects nothing,
-and the query would be by far the longest the broker runs.
+rules for Pluggable Apps (Scout ADR 0038), so a count that nothing alerts on protects
+nothing, and the query would be by far the longest the broker runs.
 
 ### Querying through an impersonating principal
 
@@ -142,10 +144,11 @@ broker would read everything that user can.
 
 ## Related
 
-- **ADR 0020, ADR 0023** — the policy the broker's principal plugs into, and why users
+- **Scout ADRs 0020, 0023** — the policy the broker's principal plugs into, and why users
   reach the patient links only through the `_epic_view` family.
-- **ADR 0022, ADR 0045** — Trino authentication, and the identity the broker's principal
-  queries as.
-- **ADR 0037** — the reconciler that turns the broker's principal into a Keycloak client.
-- **ADR 0046, ADR 0047** — how the broker trusts and reaches Trino.
-- **ADR 0048** — app principals, app views and the grant the broker declares.
+- **Scout ADRs 0022, 0045** — Trino authentication, and the identity the broker's
+  principal queries as.
+- **Scout ADR 0037** — the reconciler that turns the broker's principal into a Keycloak
+  client.
+- **Scout ADRs 0046, 0047** — how the broker trusts and reaches Trino.
+- **Scout ADR 0048** — app principals, app views and the grant the broker declares.
