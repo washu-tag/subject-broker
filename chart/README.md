@@ -27,9 +27,6 @@ pluggable_apps:
     namespace: subject-broker
     chart: oci://ghcr.io/washu-tag/charts/subject-broker
     version: <version>
-    registry:
-      username: '{{ subject_broker_ghcr_username }}'
-      password: '{{ subject_broker_ghcr_token }}'
     values:
       principal:
         reconcilerNamespace: '{{ keycloak_namespace }}'
@@ -49,10 +46,6 @@ pluggable_apps:
       owner: subject_broker
       password: '{{ subject_broker_db_password }}'
 ```
-
-The chart and image are private. `registry` is a GitHub account that can read both
-packages, with a classic token holding only `read:packages`; Scout uses it for the
-chart and the broker's pods, and on air-gapped sites through Harbor.
 
 `api-token` is the bearer token callers present. `client-secret` is the principal's
 Keycloak credential, in a Secret of its own because the fragment reconciler reads it.
