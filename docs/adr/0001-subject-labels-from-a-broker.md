@@ -41,11 +41,13 @@ plugin's own reuse by StudyInstanceUID and PatientID comes first, so it asks the
 once per new PatientID.
 
 For a PatientID it hasn't seen, the broker asks the lake which IDs are linked to it. It
-returns the label of any linked ID that has one, and otherwise creates a label. An
+returns the label of any linked ID that has one, and otherwise creates a label. It saves
+the label for every linked ID that has none, not only the one it was asked about. An
 inconsistent patient links nothing, so each of its PatientIDs gets its own label.
 Concurrent requests take PostgreSQL advisory locks on every ID involved, so one patient
-gets one label. When the broker can't reach the lake it returns 503 and creates nothing.
-A PatientID that matches more than one lake patient gets 409.
+gets one label, even when the lake links its IDs between two requests' lookups. When the
+broker can't reach the lake it returns 503 and creates nothing. A PatientID that matches
+more than one lake patient gets 409.
 
 ### PatientID alone identifies a patient
 
@@ -95,8 +97,11 @@ takes a short outage.
 
 ## Consequences
 
-- A PatientID keeps its first label. If the lake links two PatientIDs after both have
-  labels, they stay two subjects; merging XNAT subjects is out of scope.
+- A PatientID keeps its first label. If the lake links two PatientIDs only after the
+  broker has looked both up, they stay two subjects; merging XNAT subjects is out of
+  scope.
+- A PatientID gets its label when the broker first sees any ID linked to it, and keeps
+  it if the lake later drops the link, as when it marks the patient inconsistent.
 - A patient whose IDs the lake doesn't link gets one subject per PatientID.
 - A PatientID that has a label never reaches the lake again, so a collision that appears
   later goes unnoticed until someone runs the query above. A first-seen PatientID that
