@@ -67,7 +67,7 @@ async def assign(
     pool: AsyncConnectionPool, resolver: Resolver, patient_id: str, prefix: str
 ) -> Assignment:
     """Return the label of `patient_id`, as `patient_ids.parse` returns it, creating
-    the label if needed.
+    the label if needed. The IDs the lake links to it that have no label get it too.
 
     Raises the resolver's AmbiguousPatient or LakeUnavailable for a PatientID that has
     no label yet.
@@ -106,8 +106,11 @@ async def assign(
         else:
             label, outcome = await _create_label(conn, prefix), Outcome.NEW
 
+        # Linked IDs get the label too, so a request that looked one up before the
+        # lake linked them finds it.
         await conn.execute(
-            "INSERT INTO patient_identifier (patient_id, subject_label) VALUES (%s, %s)",
-            (patient_id, label),
+            "INSERT INTO patient_identifier (patient_id, subject_label) "
+            "SELECT unnest(%s::text[]), %s ON CONFLICT (patient_id) DO NOTHING",
+            (ids, label),
         )
     return Assignment(label, outcome)

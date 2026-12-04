@@ -31,9 +31,19 @@ async def test_new_then_known(pool):
     assert resolver.calls == ["123"]
 
 
-async def test_linked(pool):
+async def test_linked_ids_get_the_label_at_once(pool):
     resolver = StubResolver([{"A", "B"}])
     a = await assign(pool, resolver, "A", "M")
+    assert label_counts() == (1, 2)
+    b = await assign(pool, resolver, "B", "M")
+    assert b == labels.Assignment(a.label, Outcome.KNOWN)
+    assert resolver.calls == ["A"]
+
+
+async def test_linked_after_label(pool):
+    resolver = StubResolver()
+    a = await assign(pool, resolver, "A", "M")
+    resolver.answers["B"] = frozenset({"A", "B"})
     b = await assign(pool, resolver, "B", "M")
     assert b == labels.Assignment(a.label, Outcome.LINKED)
     assert label_counts() == (1, 2)
@@ -43,9 +53,11 @@ async def test_split_takes_earliest_label(pool):
     await _seed(pool, "A", "M00000001")
     await asyncio.sleep(0.01)
     await _seed(pool, "B", "M00000002")
-    resolver = StubResolver([{"A", "B", "C"}])
+    resolver = StubResolver([{"A", "B", "C", "D"}])
     result = await assign(pool, resolver, "C", "M")
     assert result == labels.Assignment("M00000001", Outcome.SPLIT)
+    assert (await assign(pool, resolver, "B", "M")).label == "M00000002"
+    assert (await assign(pool, resolver, "D", "M")).label == "M00000001"
 
 
 async def test_lake_ids_are_normalized(pool):
@@ -95,6 +107,27 @@ async def test_parallel_requests_for_linked_ids_get_one_label(pool):
         *(assign(pool, resolver, pid, "M") for pid in ["A", "B"] * 8)
     )
     assert len({r.label for r in results}) == 1
+    assert label_counts() == (1, 2)
+
+
+async def test_link_between_lookups_gives_one_label(pool):
+    # A is looked up before the lake links A and B, B after; B's label is saved first.
+    a_looked_up = asyncio.Event()
+    b_saved = asyncio.Event()
+
+    class Resolver:
+        async def linked_ids(self, patient_id: str) -> frozenset[str]:
+            if patient_id == "A":
+                a_looked_up.set()
+                await b_saved.wait()
+                return frozenset({"A"})
+            return frozenset({"A", "B"})
+
+    a = asyncio.create_task(assign(pool, Resolver(), "A", "M"))
+    await a_looked_up.wait()
+    b = await assign(pool, Resolver(), "B", "M")
+    b_saved.set()
+    assert await a == labels.Assignment(b.label, Outcome.KNOWN)
     assert label_counts() == (1, 2)
 
 
