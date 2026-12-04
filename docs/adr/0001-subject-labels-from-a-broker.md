@@ -16,10 +16,6 @@ one `scout_patient_id` per patient, and marks patients whose IDs conflict as inc
 (Scout's `docs/internal/patient_ids.md`). Scout publishes those links to apps as the
 `patient_id_links` app view (Scout ADR 0048).
 
-For each study, the indexing plugin first reuses the labels of a study it has seen, then
-the subject label of a PatientID it has seen, and only then asks its label service. It
-indexes studies in parallel, so several studies of one patient often arrive together.
-
 Requirements:
 
 1. A study gets the same subject label as the patient's other studies, as far as the lake
@@ -34,11 +30,7 @@ Requirements:
 
 The subject broker assigns subject labels and keeps them in its own PostgreSQL database.
 The indexing plugin calls `POST /v1/subject-label` with a PatientID and gets a label back.
-The plugin's vendor builds the client into it as a general feature, a remote subject-label
-provider, against the API in `openapi.json`. The client retries server errors and
-timeouts, fails the study on a 400 or 409, and never falls back to another labeler. The
-plugin's own reuse by StudyInstanceUID and PatientID comes first, so it asks the broker
-once per new PatientID.
+The plugin's vendor builds the client into it, against the API in `openapi.json`.
 
 For a PatientID it hasn't seen, the broker asks the lake which IDs are linked to it. It
 returns the label of any linked ID that has one, and otherwise creates a label. An
@@ -49,11 +41,10 @@ A PatientID that matches more than one lake patient gets 409.
 
 ### PatientID alone identifies a patient
 
-Labels are keyed by PatientID. The broker ignores IssuerOfPatientID, which the indexing
-plugin doesn't read either. That is sound while no value is one patient's MPI and another
-patient's Epic MRN; the two ID formats don't overlap in production. A site runs this
-query before installing the broker, and again whenever its ID formats change; it counts
-the values that would break that:
+Labels are keyed by PatientID; the broker ignores IssuerOfPatientID. That is sound while
+no value is one patient's MPI and another patient's Epic MRN; the two ID formats don't
+overlap in production. A site runs this query before installing the broker, and again
+whenever its ID formats change; it counts the values that would break that:
 
 ```sql
 WITH mpis AS (SELECT DISTINCT scout_patient_id, mpi AS id
@@ -65,8 +56,8 @@ FROM mpis m JOIN epic_mrns e
   ON m.id = e.id AND m.scout_patient_id <> e.scout_patient_id
 ```
 
-If the formats ever overlap, both the broker and the indexing plugin have to match on the
-issuer. The lake holds each ID's assigning authority in the reports' `patient_ids` column.
+If the formats ever overlap, the broker has to match on the issuer. The lake holds each
+ID's assigning authority in the reports' `patient_ids` column.
 
 ### The broker reads the lake as its own principal
 
@@ -101,8 +92,6 @@ takes a short outage.
 - A PatientID that has a label never reaches the lake again, so a collision that appears
   later goes unnoticed until someone runs the query above. A first-seen PatientID that
   matches two patients gets 409.
-- Studies from one of the indexing plugin's discovery zones take the raw PatientID as
-  their label without asking the broker. Scout doesn't use zones.
 - A first-seen PatientID costs one Trino query that scans the table behind the app view,
   so lookups are fast only while the transformer keeps that table compacted.
 - The broker depends on the app view's name and columns, which Scout keeps stable.
@@ -126,9 +115,8 @@ Simpler, since the lake gives each patient one. Rejected: the transformer rewrit
 
 ### Matching on IssuerOfPatientID
 
-Rejected: the indexing plugin doesn't read the issuer, the ID formats don't overlap, and
-matching would need a mapping from VNA issuer values to HL7 assigning authorities. The
-query above says when that changes.
+Rejected: the ID formats don't overlap, and matching would need a mapping from VNA issuer
+values to HL7 assigning authorities. The query above says when that changes.
 
 ### A daily collision check in the broker
 
