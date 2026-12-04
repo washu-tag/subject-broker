@@ -101,6 +101,10 @@ _ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
         "model": ErrorBody,
         "description": "`invalid_request`: the body is over 4 KiB. Fail the study.",
     },
+    500: {
+        "model": ErrorBody,
+        "description": "`internal_error`: an unexpected failure. Safe to retry.",
+    },
     503: {
         "model": ErrorBody,
         "description": "`unavailable`: the provider can't reach the data it needs. "

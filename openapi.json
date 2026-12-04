@@ -71,6 +71,16 @@
               }
             }
           },
+          "500": {
+            "description": "`internal_error`: an unexpected failure. Safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "503": {
             "description": "`unavailable`: the provider can't reach the data it needs. Retry after `Retry-After` seconds, with backoff.",
             "content": {

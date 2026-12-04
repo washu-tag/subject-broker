@@ -70,7 +70,7 @@ class TestWithoutDatabase:
     def test_openapi_lists_contract_statuses(self, client_without_db):
         spec = client_without_db.get("/openapi.json").json()
         responses = spec["paths"][URL]["post"]["responses"]
-        assert set(responses) == {"200", "400", "401", "409", "413", "503"}
+        assert set(responses) == {"200", "400", "401", "409", "413", "500", "503"}
         assert "HTTPValidationError" not in spec["components"]["schemas"]
 
     def test_committed_openapi_matches_the_service(self, client_without_db):
@@ -136,6 +136,13 @@ class TestWithDatabase:
         resp = client.post(URL, json={"patientId": "123"}, headers=AUTH)
         assert resp.status_code == 409
         assert _error(resp) == "ambiguous_patient"
+        assert label_counts() == (0, 0)
+
+    def test_unexpected_failure_creates_no_label(self, client, resolver):
+        resolver.answers["123"] = RuntimeError()
+        resp = client.post(URL, json={"patientId": "123"}, headers=AUTH)
+        assert resp.status_code == 500
+        assert _error(resp) == "internal_error"
         assert label_counts() == (0, 0)
 
     def test_lake_down_creates_no_label(self, client, resolver):

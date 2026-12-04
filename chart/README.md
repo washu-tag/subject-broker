@@ -14,7 +14,7 @@ The broker installs on any site, but reads the lake only where the site offers t
 - GitOps: the same `cluster-vars` key, comma-separated
 
 Without the offer the broker's principal is rejected, and every first-seen PatientID gets
-a 503 that the caller retries.
+a 503.
 
 ## Install with Ansible
 
