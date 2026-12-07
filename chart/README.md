@@ -1,20 +1,15 @@
 # subject-broker chart
 
-Installs the subject broker as a Scout Pluggable App. The chart
-declares everything the broker needs: an app principal that reads the `patient_id_links`
-app view, the Trino client label on its pods, and a NetworkPolicy that admits only the
-namespaces you list.
+Installs the subject broker as a Scout Pluggable App.
+[ADR 0001](../docs/adr/0001-subject-labels-from-a-broker.md) describes the broker and
+what the chart declares.
 
 ## What the site offers
 
-The broker installs on any site, but reads the lake only where the site offers the
-`patient_id_links` app view to every app (Scout ADR 0048):
+The site has to offer the `patient_id_links` app view to every app (Scout ADR 0048):
 
 - Ansible: `patient_id_links` in `keycloak_fragment_reconciler_offered_app_views`
 - GitOps: the same `cluster-vars` key, comma-separated
-
-Without the offer the broker's principal is rejected, and every first-seen PatientID gets
-a 503 that the caller retries.
 
 ## Install with Ansible
 
@@ -48,7 +43,7 @@ pluggable_apps:
 ```
 
 `api-token` is the bearer token callers present. `client-secret` is the principal's
-Keycloak credential, in a Secret of its own because the fragment reconciler reads it.
+Keycloak credential.
 
 `networkPolicy.allowedNamespaces` is required. List the namespace of the XNAT that calls
 the broker and Prometheus's, which scrapes `/metrics` on the same port.
