@@ -1,12 +1,12 @@
 # subject-broker
 
 Assigns XNAT subject labels so that a patient's PatientIDs share one subject. An XNAT
-plugin calls `POST /v1/subject-label` with a PatientID; the broker returns the label
-already stored for it, the label of a PatientID the lake links it to, or a new label.
+plugin calls `POST /v1/subject-label` with a PatientID and gets its label back.
 
-The API is described at `/openapi.json`. `openapi.json` in this repo is a copy, which a
-test keeps in step with the service. The chart is in `chart/`, and the design in
-`docs/adr/`.
+The API is described in `openapi.json`, which the service also serves at
+`/openapi.json`. The chart is in `chart/`.
+[ADR 0001](docs/adr/0001-subject-labels-from-a-broker.md) describes how the broker
+assigns labels and why.
 
 ## Configuration
 
