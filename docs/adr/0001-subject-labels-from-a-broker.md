@@ -40,14 +40,14 @@ timeouts, fails the study on a 400 or 409, and never falls back to another label
 plugin's own reuse by StudyInstanceUID and PatientID comes first, so it asks the broker
 once per new PatientID.
 
-For a PatientID it hasn't seen, the broker asks the lake which IDs are linked to it. It
-returns the label of any linked ID that has one, and otherwise creates a label. It saves
-the label for every linked ID that has none, not only the one it was asked about. An
-inconsistent patient links nothing, so each of its PatientIDs gets its own label.
-Concurrent requests take PostgreSQL advisory locks on every ID involved, so one patient
-gets one label, even when the lake links its IDs between two requests' lookups. When the
-broker can't reach the lake it returns 503 and creates nothing. A PatientID that matches
-more than one lake patient gets 409.
+For a PatientID that has no label, the broker asks the lake which IDs are linked to it.
+It returns the label of any linked ID that has one, and otherwise creates a label. It
+saves the label for every linked ID that has none, not only the one it was asked about.
+An inconsistent patient links nothing, so each of its PatientIDs that has no label yet
+gets its own. Concurrent requests take PostgreSQL advisory locks on every ID involved, so
+one patient gets one label, even when the lake links its IDs between two requests'
+lookups. When the broker can't reach the lake it returns 503 and creates nothing. A
+PatientID that matches more than one lake patient gets 409.
 
 ### PatientID alone identifies a patient
 
@@ -58,10 +58,10 @@ query before installing the broker, and again whenever its ID formats change; it
 the values that would break that:
 
 ```sql
-WITH mpis AS (SELECT DISTINCT scout_patient_id, mpi AS id
-              FROM delta.app_views.patient_id_links WHERE mpi IS NOT NULL),
-     epic_mrns AS (SELECT DISTINCT scout_patient_id, epic_mrn AS id
-                   FROM delta.app_views.patient_id_links WHERE epic_mrn IS NOT NULL)
+WITH mpis AS (SELECT DISTINCT scout_patient_id, trim(mpi) AS id
+              FROM delta.app_views.patient_id_links WHERE trim(mpi) <> ''),
+     epic_mrns AS (SELECT DISTINCT scout_patient_id, trim(epic_mrn) AS id
+                   FROM delta.app_views.patient_id_links WHERE trim(epic_mrn) <> '')
 SELECT count(DISTINCT m.id)
 FROM mpis m JOIN epic_mrns e
   ON m.id = e.id AND m.scout_patient_id <> e.scout_patient_id
@@ -97,19 +97,20 @@ takes a short outage.
 
 ## Consequences
 
-- A PatientID keeps its first label. If the lake links two PatientIDs only after the
-  broker has looked both up, they stay two subjects; merging XNAT subjects is out of
-  scope.
-- A PatientID gets its label when the broker first sees any ID linked to it, and keeps
-  it if the lake later drops the link, as when it marks the patient inconsistent.
+- A PatientID keeps its first label. If the broker saves two PatientIDs' labels from
+  lookups made before the lake linked them, they stay two subjects; merging XNAT subjects
+  is out of scope.
+- A PatientID gets its label as soon as the broker looks up any ID linked to it, and
+  keeps it if the lake later drops the link, as when it marks the patient inconsistent.
 - A patient whose IDs the lake doesn't link gets one subject per PatientID.
-- A PatientID that has a label never reaches the lake again, so a collision that appears
-  later goes unnoticed until someone runs the query above. A first-seen PatientID that
-  matches two patients gets 409.
+- A PatientID that has a label, including one saved through a link, never reaches the
+  lake again. A collision that appears later goes unnoticed until someone runs the query
+  above, and the other patient's IDs can then join its subject. A PatientID that matches
+  two patients when the broker looks it up gets 409.
 - Studies from one of the indexing plugin's discovery zones take the raw PatientID as
   their label without asking the broker. Scout doesn't use zones.
-- A first-seen PatientID costs one Trino query that scans the table behind the app view,
-  so lookups are fast only while the transformer keeps that table compacted.
+- A PatientID with no label costs one Trino query that scans the table behind the app
+  view, so lookups are fast only while the transformer keeps that table compacted.
 - The broker depends on the app view's name and columns, which Scout keeps stable.
 - Every site running the broker sets three secrets: its database password, the indexing
   plugin's token and its principal's client secret. It also lists the namespaces that may

@@ -22,6 +22,22 @@ async def _seed(pool, patient_id: str, label: str) -> None:
         )
 
 
+class _HeldResolver:
+    """Answers from `answers`. A lookup of an ID in `held` sets `started[id]`, then
+    waits until the test sets `release[id]`."""
+
+    def __init__(self, answers: dict[str, set[str]], held: list[str]) -> None:
+        self.answers = answers
+        self.started = {pid: asyncio.Event() for pid in held}
+        self.release = {pid: asyncio.Event() for pid in held}
+
+    async def linked_ids(self, patient_id: str) -> frozenset[str]:
+        if patient_id in self.release:
+            self.started[patient_id].set()
+            await self.release[patient_id].wait()
+        return frozenset(self.answers[patient_id])
+
+
 async def test_new_then_known(pool):
     resolver = StubResolver()
     first = await assign(pool, resolver, "123", "M")
@@ -56,8 +72,10 @@ async def test_split_takes_earliest_label(pool):
     resolver = StubResolver([{"A", "B", "C", "D"}])
     result = await assign(pool, resolver, "C", "M")
     assert result == labels.Assignment("M00000001", Outcome.SPLIT)
-    assert (await assign(pool, resolver, "B", "M")).label == "M00000002"
-    assert (await assign(pool, resolver, "D", "M")).label == "M00000001"
+    b = await assign(pool, resolver, "B", "M")
+    assert b == labels.Assignment("M00000002", Outcome.KNOWN)
+    d = await assign(pool, resolver, "D", "M")
+    assert d == labels.Assignment("M00000001", Outcome.KNOWN)
 
 
 async def test_lake_ids_are_normalized(pool):
@@ -66,6 +84,7 @@ async def test_lake_ids_are_normalized(pool):
     resolver.answers["1234567"] = frozenset({"1234567", " 123456789 "})
     result = await assign(pool, resolver, "1234567", "M")
     assert result.label == "M00000001"
+    assert label_counts() == (1, 2)
 
 
 async def test_label_collision_is_retried(pool, monkeypatch):
@@ -112,22 +131,28 @@ async def test_parallel_requests_for_linked_ids_get_one_label(pool):
 
 async def test_link_between_lookups_gives_one_label(pool):
     # A is looked up before the lake links A and B, B after; B's label is saved first.
-    a_looked_up = asyncio.Event()
-    b_saved = asyncio.Event()
-
-    class Resolver:
-        async def linked_ids(self, patient_id: str) -> frozenset[str]:
-            if patient_id == "A":
-                a_looked_up.set()
-                await b_saved.wait()
-                return frozenset({"A"})
-            return frozenset({"A", "B"})
-
-    a = asyncio.create_task(assign(pool, Resolver(), "A", "M"))
-    await a_looked_up.wait()
-    b = await assign(pool, Resolver(), "B", "M")
-    b_saved.set()
+    resolver = _HeldResolver({"A": {"A"}, "B": {"A", "B"}}, held=["A"])
+    a = asyncio.create_task(assign(pool, resolver, "A", "M"))
+    await resolver.started["A"].wait()
+    b = await assign(pool, resolver, "B", "M")
+    resolver.release["A"].set()
     assert await a == labels.Assignment(b.label, Outcome.KNOWN)
+    assert label_counts() == (1, 2)
+
+
+async def test_link_seen_by_a_known_id_is_saved(pool):
+    # A and a first request for B are looked up before the lake links A and B. A second
+    # request for B is looked up after, and finds B labeled by the first.
+    resolver = _HeldResolver({"A": {"A"}, "B": {"A", "B"}}, held=["A", "B"])
+    a = asyncio.create_task(assign(pool, resolver, "A", "M"))
+    await resolver.started["A"].wait()
+    b = asyncio.create_task(assign(pool, resolver, "B", "M"))
+    await resolver.started["B"].wait()
+    await _seed(pool, "B", "M00000001")
+    resolver.release["B"].set()
+    assert await b == labels.Assignment("M00000001", Outcome.KNOWN)
+    resolver.release["A"].set()
+    assert await a == labels.Assignment("M00000001", Outcome.KNOWN)
     assert label_counts() == (1, 2)
 
 

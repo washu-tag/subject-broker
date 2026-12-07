@@ -63,6 +63,26 @@ async def _create_label(conn: AsyncConnection, prefix: str) -> str:
     raise RuntimeError("no unused subject label found")
 
 
+async def _linked_or_new_label(
+    conn: AsyncConnection, ids: list[str], prefix: str
+) -> tuple[str, Outcome]:
+    cur = await conn.execute(
+        "SELECT subject_label FROM patient_identifier WHERE patient_id = ANY(%s) "
+        "GROUP BY subject_label ORDER BY min(created), subject_label",
+        (ids,),
+    )
+    linked_labels = [row[0] for row in await cur.fetchall()]
+    if len(linked_labels) > 1:
+        log.warning(
+            "linked patient IDs carry more than one label; using the earliest",
+            extra={"subject_labels": linked_labels},
+        )
+        return linked_labels[0], Outcome.SPLIT
+    if linked_labels:
+        return linked_labels[0], Outcome.LINKED
+    return await _create_label(conn, prefix), Outcome.NEW
+
+
 async def assign(
     pool: AsyncConnectionPool, resolver: Resolver, patient_id: str, prefix: str
 ) -> Assignment:
@@ -87,24 +107,9 @@ async def assign(
 
         label = await _label_of(conn, patient_id)
         if label:
-            return Assignment(label, Outcome.KNOWN)
-
-        cur = await conn.execute(
-            "SELECT subject_label FROM patient_identifier WHERE patient_id = ANY(%s) "
-            "GROUP BY subject_label ORDER BY min(created), subject_label",
-            (ids,),
-        )
-        linked_labels = [row[0] for row in await cur.fetchall()]
-        if len(linked_labels) > 1:
-            log.warning(
-                "linked patient IDs carry more than one label; using the earliest",
-                extra={"subject_labels": linked_labels},
-            )
-            label, outcome = linked_labels[0], Outcome.SPLIT
-        elif linked_labels:
-            label, outcome = linked_labels[0], Outcome.LINKED
+            outcome = Outcome.KNOWN
         else:
-            label, outcome = await _create_label(conn, prefix), Outcome.NEW
+            label, outcome = await _linked_or_new_label(conn, ids, prefix)
 
         # Linked IDs get the label too, so a request that looked one up before the
         # lake linked them finds it.
