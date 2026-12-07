@@ -25,14 +25,6 @@ Environment variables, prefixed `SUBJECT_BROKER_`:
 
 The broker applies its database migrations at startup and exits if they fail.
 
-## Limits
-
-- A request body over 4 KiB gets 413.
-- A PatientID is trimmed of leading and trailing whitespace, and must then be 1 to 64
-  characters with no control characters; otherwise the request gets 400.
-- At most 4 lake lookups run at once and 16 wait for a turn. A lookup turned away, or
-  not answered within 20 seconds of arriving, gets 503 with `Retry-After: 60`.
-
 ## Fixture mode
 
 With `RESOLVER=fixture` the broker needs no lake, and logs a warning at startup saying so.
