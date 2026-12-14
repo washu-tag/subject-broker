@@ -115,8 +115,6 @@ class TrinoResolver:
             async with asyncio.timeout_at(lookup.deadline):
                 return await lookup.future
         except TimeoutError as exc:
-            if lookup.future.done() and not lookup.future.cancelled():
-                lookup.future.exception()  # an answer that lost the race with the timeout
             raise LakeUnavailable from exc
         finally:
             self._withdraw(patient_id, lookup)

@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import json
 import logging
 import time
@@ -201,6 +202,33 @@ class TestTrinoResolver:
         time.sleep(0.15)  # noqa: ASYNC251
         await asyncio.gather(running, expired, return_exceptions=True)
         assert lake.calls == [["1"]]
+
+    async def test_an_error_set_before_a_cancel_is_not_logged(self, caplog):
+        lake = _gated()
+        lake.error = RuntimeError("1")
+        lookup = asyncio.create_task(TrinoResolver(lake.query).linked_ids("1"))
+        await asyncio.sleep(0.01)
+        lake.gate.set()
+        await asyncio.sleep(0)
+        lookup.cancel()
+        await asyncio.gather(lookup, return_exceptions=True)
+        del lookup
+        gc.collect()
+        assert not [r for r in caplog.records if r.name == "asyncio"]
+
+    async def test_an_error_that_beats_the_timeout_is_not_logged(self, caplog):
+        lake = _gated()
+        lake.error = RuntimeError("1")
+        resolver = TrinoResolver(lake.query, lookup_timeout=0.1)
+        lookup = asyncio.create_task(resolver.linked_ids("1"))
+        await asyncio.sleep(0.01)
+        lake.gate.set()
+        # Blocks the loop past the deadline, so the error and the timeout land together.
+        time.sleep(0.15)  # noqa: ASYNC251
+        await asyncio.gather(lookup, return_exceptions=True)
+        del lookup
+        gc.collect()
+        assert not [r for r in caplog.records if r.name == "asyncio"]
 
     async def test_a_timed_out_query_keeps_its_slot_until_it_stops(self):
         stopped = asyncio.Event()
