@@ -49,7 +49,7 @@ class TrinoClient:
                 "client_secret": s.trino_auth_client_secret,
                 "scope": "trino-audience",
             },
-            timeout=15.0,
+            timeout=s.trino_auth_timeout,
         )
         resp.raise_for_status()
         payload = resp.json()

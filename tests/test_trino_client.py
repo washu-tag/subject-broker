@@ -133,3 +133,8 @@ async def test_a_cancelled_querys_error_is_not_logged(monkeypatch, caplog):
     gc.collect()
     assert not [r for r in caplog.records if r.name == "asyncio"]
 
+
+def test_token_request_timeout_is_a_setting(token_endpoint):
+    _client()._get_token()
+    _client(trino_auth_timeout=3)._get_token()
+    assert [call["timeout"] for call in token_endpoint] == [15.0, 3]

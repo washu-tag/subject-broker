@@ -49,3 +49,6 @@ Keycloak credential.
 the broker and Prometheus's, which scrapes `/metrics` on the same port.
 
 The pods read both Secrets at start, so restart them after changing either.
+
+`env` sets any other broker setting by variable name, such as `SUBJECT_BROKER_LOOKUP_TIMEOUT`;
+the repository README lists them.

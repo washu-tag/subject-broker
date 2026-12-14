@@ -6,7 +6,8 @@ plugin calls `POST /v1/subject-label` with a PatientID and gets its label back.
 The API is described in `openapi.json`, which the service also serves at
 `/openapi.json`. The chart is in `chart/`.
 [ADR 0001](docs/adr/0001-subject-labels-from-a-broker.md) describes how the broker
-assigns labels and why.
+assigns labels and why, and [ADR 0002](docs/adr/0002-batched-lake-lookups.md) why it
+batches lake lookups.
 
 ## Configuration
 
@@ -16,12 +17,19 @@ Environment variables, prefixed `SUBJECT_BROKER_`:
 |---|---|---|
 | `API_TOKEN` | required | Bearer token callers present |
 | `DATABASE_URL` | required | PostgreSQL connection |
+| `DATABASE_TIMEOUT` | `10` | Seconds to wait for a PostgreSQL connection |
 | `LABEL_PREFIX` | `M` | Letters and digits before the label's 8 digits |
 | `PORT` | `8080` | Port the API listens on |
 | `TRINO_HOST`, `TRINO_PORT`, `TRINO_CA_CERT` | `trino`, `8443`, system CAs | Trino, over HTTPS |
 | `TRINO_AUTH_TOKEN_URL`, `TRINO_AUTH_CLIENT_ID`, `TRINO_AUTH_CLIENT_SECRET` | none | Client credentials for the broker's principal |
+| `TRINO_AUTH_TIMEOUT` | `15` | Seconds to wait for the principal's Keycloak token |
 | `RESOLVER` | `trino` | `fixture` to read linked IDs from a file instead of the lake |
 | `FIXTURE_PATH` | `/app/fixture/patients.json` | The fixture file |
+| `LOOKUP_TIMEOUT` | `20` | Seconds a request waits for the lake, its wait for a query included, before it gets 503 |
+| `LOOKUP_CONCURRENCY` | `4` | Lake queries running at once |
+| `LOOKUP_BATCH_DELAY` | `0.25` | Seconds a PatientID waits for others to share its query, while another query runs |
+| `LOOKUP_BATCH_SIZE` | `200` | Most PatientIDs in one query |
+| `LOOKUP_QUEUE_SIZE` | `1000` | PatientIDs that may wait for a query; more get 503 |
 
 The broker applies its database migrations at startup and exits if they fail.
 

@@ -67,7 +67,7 @@ def test_full_lookup_queue_is_retryable(clean_db):
         await asyncio.to_thread(release.wait, 5)
         return []
 
-    resolver = TrinoResolver(query, max_concurrent=1, max_waiting=0)
+    resolver = TrinoResolver(query, concurrency=1, queue_size=0)
     with (
         TestClient(create_app(resolver)) as client,
         ThreadPoolExecutor(1) as pool,
