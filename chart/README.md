@@ -49,3 +49,7 @@ Keycloak credential.
 the broker and Prometheus's, which scrapes `/metrics` on the same port.
 
 The pods read both Secrets at start, so restart them after changing either.
+
+`lookup` sets how the broker batches lake queries (ADR 0002), and `trino.authTimeout` and
+`database.timeout` how long it waits for Keycloak and PostgreSQL; `values.yaml` has the
+defaults. `env` sets any other broker setting by variable name.

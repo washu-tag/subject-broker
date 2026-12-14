@@ -60,6 +60,20 @@ spec:
               value: {{ .Values.service.port | quote }}
             - name: SUBJECT_BROKER_LABEL_PREFIX
               value: {{ .Values.labelPrefix | quote }}
+            - name: SUBJECT_BROKER_DATABASE_TIMEOUT
+              value: {{ .Values.database.timeout | quote }}
+            {{- with .Values.lookup }}
+            - name: SUBJECT_BROKER_LOOKUP_TIMEOUT
+              value: {{ .timeout | quote }}
+            - name: SUBJECT_BROKER_LOOKUP_CONCURRENCY
+              value: {{ .concurrency | int | quote }}
+            - name: SUBJECT_BROKER_LOOKUP_BATCH_DELAY
+              value: {{ .batchDelay | quote }}
+            - name: SUBJECT_BROKER_LOOKUP_BATCH_SIZE
+              value: {{ .batchSize | int | quote }}
+            - name: SUBJECT_BROKER_LOOKUP_QUEUE_SIZE
+              value: {{ .queueSize | int | quote }}
+            {{- end }}
             {{- with .Values.trino }}
             - name: SUBJECT_BROKER_TRINO_HOST
               value: {{ .host | quote }}
@@ -69,6 +83,8 @@ spec:
             - name: SUBJECT_BROKER_TRINO_AUTH_TOKEN_URL
               value: {{ .authTokenUrl | quote }}
             {{- end }}
+            - name: SUBJECT_BROKER_TRINO_AUTH_TIMEOUT
+              value: {{ .authTimeout | quote }}
             - name: SUBJECT_BROKER_TRINO_CA_CERT
               value: /etc/scout-ca/ca.crt
             {{- end }}

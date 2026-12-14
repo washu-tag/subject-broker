@@ -13,7 +13,11 @@ _MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 async def create_pool() -> AsyncConnectionPool:
     pool = AsyncConnectionPool(
-        conninfo=settings.database_url, min_size=1, max_size=5, timeout=10, open=False
+        conninfo=settings.database_url,
+        min_size=1,
+        max_size=5,
+        timeout=settings.database_timeout,
+        open=False,
     )
     await pool.open()
     return pool

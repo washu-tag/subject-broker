@@ -8,7 +8,13 @@ REQUESTS = Counter(
 
 LAKE_QUERY_DURATION = Histogram(
     "scout_subject_broker_lake_query_duration_seconds",
-    "Time spent in each lake lookup.",
+    "Time spent in each lake query.",
     ["result"],
     buckets=(0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0),
+)
+
+LAKE_QUERY_SIZE = Histogram(
+    "scout_subject_broker_lake_query_size",
+    "PatientIDs looked up by each lake query.",
+    buckets=(1, 2, 5, 10, 20, 50, 100, 200, 500),
 )

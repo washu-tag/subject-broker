@@ -49,7 +49,7 @@ class TrinoClient:
                 "client_secret": s.trino_auth_client_secret,
                 "scope": "trino-audience",
             },
-            timeout=15.0,
+            timeout=s.trino_auth_timeout,
         )
         resp.raise_for_status()
         payload = resp.json()
@@ -89,4 +89,6 @@ class TrinoClient:
                 with contextlib.suppress(Exception):
                     await asyncio.to_thread(cursors[0].cancel)
             await asyncio.wait([work])
+            if not work.cancelled():
+                work.exception()  # retrieved, so asyncio doesn't log it
             raise

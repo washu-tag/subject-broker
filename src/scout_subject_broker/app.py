@@ -195,7 +195,14 @@ def build_resolver() -> Resolver:
             extra={"fixture_path": settings.fixture_path},
         )
         return FixtureResolver(Path(settings.fixture_path))
-    return TrinoResolver(TrinoClient(settings).query)
+    return TrinoResolver(
+        TrinoClient(settings).query,
+        concurrency=settings.lookup_concurrency,
+        batch_delay=settings.lookup_batch_delay,
+        batch_size=settings.lookup_batch_size,
+        queue_size=settings.lookup_queue_size,
+        lookup_timeout=settings.lookup_timeout,
+    )
 
 
 def create_app(resolver: Resolver | None = None) -> FastAPI:
