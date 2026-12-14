@@ -146,12 +146,13 @@ class TrinoResolver:
         self._schedule()
 
     def _start_query(self) -> None:
+        now = asyncio.get_running_loop().time()
         batch: dict[str, list[_Lookup]] = {}
         while self._waiting and len(batch) < self._batch_size:
             patient_id = next(iter(self._waiting))
             lookups = self._waiting.pop(patient_id)
             self._waiting_count -= len(lookups)
-            live = [lookup for lookup in lookups if not lookup.future.done()]
+            live = [lk for lk in lookups if not lk.future.done() and lk.deadline > now]
             if live:
                 batch[patient_id] = live
         if batch:

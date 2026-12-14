@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import time
 
 import pytest
 
@@ -187,6 +188,19 @@ class TestTrinoResolver:
         assert isinstance(caught.value.__cause__, TimeoutError)
         with pytest.raises(LakeUnavailable):
             await running
+
+    async def test_a_lookup_past_its_deadline_starts_no_query(self):
+        lake = _gated()
+        resolver = TrinoResolver(lake.query, concurrency=1, lookup_timeout=0.1)
+        running = asyncio.create_task(resolver.linked_ids("1"))
+        await asyncio.sleep(0.01)
+        expired = asyncio.create_task(resolver.linked_ids("2"))
+        await asyncio.sleep(0.01)
+        lake.gate.set()
+        # Blocks the loop past both deadlines, so the slot frees before they fire.
+        time.sleep(0.15)  # noqa: ASYNC251
+        await asyncio.gather(running, expired, return_exceptions=True)
+        assert lake.calls == [["1"]]
 
     async def test_a_timed_out_query_keeps_its_slot_until_it_stops(self):
         stopped = asyncio.Event()
