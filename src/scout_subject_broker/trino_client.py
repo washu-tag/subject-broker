@@ -89,4 +89,6 @@ class TrinoClient:
                 with contextlib.suppress(Exception):
                     await asyncio.to_thread(cursors[0].cancel)
             await asyncio.wait([work])
+            if not work.cancelled():
+                work.exception()  # retrieved, so asyncio doesn't log it
             raise

@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -116,3 +117,19 @@ async def test_cancelling_cancels_the_query_and_waits_for_its_thread(monkeypatch
         await asyncio.wait_for(client.query("SELECT 1", []), 0.05)
     cursor.cancel.assert_called_once()
     assert finished.is_set()
+
+
+async def test_a_cancelled_querys_error_is_not_logged(monkeypatch, caplog):
+    client = _client()
+
+    def run(sql, params, cursors):
+        cursors.append(Mock())
+        time.sleep(0.1)
+        raise RuntimeError("Query was canceled")
+
+    monkeypatch.setattr(client, "_run", run)
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(client.query("SELECT 1", []), 0.02)
+    gc.collect()
+    assert not [r for r in caplog.records if r.name == "asyncio"]
+
