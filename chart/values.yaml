@@ -21,6 +21,10 @@ secret:
     apiToken: api-token
     databaseUrl: database-url
 
+database:
+  # Seconds to wait for a PostgreSQL connection.
+  timeout: 10
+
 # The broker's app principal (Scout ADR 0048). The Secret holds only its client secret,
 # because the fragment reconciler reads it.
 principal:
@@ -35,8 +39,19 @@ trino:
   host: trino.scout-analytics.svc
   port: 8443
   authTokenUrl: ''
+  # Seconds to wait for the principal's Keycloak token.
+  authTimeout: 15
   # Scout's internal CA, published in every namespace.
   caConfigMap: scout-internal-ca
+
+# How the broker batches lake queries (ADR 0002); the README describes each setting.
+# Times are in seconds.
+lookup:
+  timeout: 20
+  concurrency: 4
+  batchDelay: 0.25
+  batchSize: 200
+  queueSize: 1000
 
 # Further SUBJECT_BROKER_* settings, by variable name.
 env: {}

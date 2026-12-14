@@ -40,7 +40,8 @@ Several queries run at once, up to a limit:
 Each request keeps its own timeout, which counts its wait for a query. A query stops when
 the last request in it times out, and when it fails, every request in it gets 503.
 
-The timeouts, the number of queries, the delay and both limits are settings (README).
+The timeouts, the number of queries, the delay and both limits are settings, which the
+chart exposes as named values.
 
 ## Consequences
 

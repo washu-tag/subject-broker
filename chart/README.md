@@ -50,5 +50,6 @@ the broker and Prometheus's, which scrapes `/metrics` on the same port.
 
 The pods read both Secrets at start, so restart them after changing either.
 
-`env` sets any other broker setting by variable name, such as `SUBJECT_BROKER_LOOKUP_TIMEOUT`;
-the repository README lists them.
+`lookup` sets how the broker batches lake queries (ADR 0002), and `trino.authTimeout` and
+`database.timeout` how long it waits for Keycloak and PostgreSQL; `values.yaml` has the
+defaults. `env` sets any other broker setting by variable name.
